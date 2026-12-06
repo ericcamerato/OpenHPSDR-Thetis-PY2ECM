@@ -67,12 +67,13 @@ int StartAudioNative()
 				WaitForSingleObject(prn->hReadThreadInitSem, INFINITE); // wait for the thread to get going
 				
 				prn->hWriteThreadInitSem = CreateSemaphore(NULL, 0, 1, NULL);
-				prn->hWriteThreadMain = (HANDLE)_beginthreadex(NULL, 0, sendProtocol1Samples, 0, 0, NULL);
-				// Create Events
+				// Create the producer/consumer semaphores before starting the sender.
+				// Otherwise the new thread can observe uninitialized handles.
 				prn->hsendEventHandles[0] = ( prn->hsendLRSem = CreateSemaphore(NULL, 0, 1, NULL));
 				prn->hsendEventHandles[1] = ( prn->hsendIQSem = CreateSemaphore(NULL, 0, 1, NULL));
 				prn->hobbuffsRun[0] = CreateSemaphore (NULL, 0, 1, NULL);
 				prn->hobbuffsRun[1] = CreateSemaphore (NULL, 0, 1, NULL);
+				prn->hWriteThreadMain = (HANDLE)_beginthreadex(NULL, 0, sendProtocol1Samples, 0, 0, NULL);
 			}
 
 		} while (0);

@@ -873,8 +873,12 @@ void WriteMainLoop(char* bufp)
 
 	// we created 2 USB frames, so send them
 	MetisWriteFrame(0x02, FPGAWriteBufp);
-	ReleaseSemaphore(prn->hobbuffsRun[0], 1, 0);
-	ReleaseSemaphore(prn->hobbuffsRun[1], 1, 0);
+	// The 1/2-DDC HL2 path acknowledges only buffers it actually consumed.
+	if (nddc > 2)
+	{
+		ReleaseSemaphore(prn->hobbuffsRun[0], 1, 0);
+		ReleaseSemaphore(prn->hobbuffsRun[1], 1, 0);
+	}
 }
 
 void WriteMainLoop_HL2(char* bufp)
@@ -1223,19 +1227,52 @@ DWORD WINAPI sendProtocol1Samples(LPVOID n)
 	short temp;
 	double swap;
 	double *pbuffs [2];
+	double silentLR[2 * 126] = { 0 };
+	double silentIQ[2 * 126] = { 0 };
+	double eerLR[2 * 126];
 	pbuffs[0] = prn->outLRbufp;
 	pbuffs[1] = prn->outIQbufp;
 
 	while (io_keep_running != 0)
 	{
-		WaitForMultipleObjects(2, prn->hsendEventHandles, TRUE, INFINITE);
+		int low_ddc_hl2 = HPSDRModel == HPSDRModel_HERMESLITE && nddc >= 1 && nddc <= 2;
+		DWORD lr_ready = WAIT_OBJECT_0;
+		DWORD iq_ready = WAIT_OBJECT_0;
+		if (low_ddc_hl2)
+		{
+			// RX audio drives the packet cadence. TX IQ may be absent in 1/2-DDC mode.
+			lr_ready = WaitForSingleObject(prn->hsendLRSem, 10);
+			if (io_keep_running == 0 || lr_ready == WAIT_FAILED) break;
+			iq_ready = WaitForSingleObject(prn->hsendIQSem, 0);
+			if (iq_ready == WAIT_FAILED) break;
+			pbuffs[0] = lr_ready == WAIT_OBJECT_0 ? prn->outLRbufp : silentLR;
+			pbuffs[1] = iq_ready == WAIT_OBJECT_0 && XmitBit ? prn->outIQbufp : silentIQ;
+		}
+		else
+		{
+			if (WaitForMultipleObjects(2, prn->hsendEventHandles, TRUE, INFINITE) != WAIT_OBJECT_0)
+				break;
+			pbuffs[0] = prn->outLRbufp;
+			pbuffs[1] = prn->outIQbufp;
+		}
 		// if ((nddc == 2) || (nddc == 4))
 		if (pcm->xmtr[0].peer->run && XmitBit)
 		{
 			// if eer/etr mode and transmitting, overwrite LR data with EER data
-			memcpy(prn->outLRbufp, prn->outIQbufp + 256, sizeof(complex) * 126);
+			if (low_ddc_hl2)
+			{
+				if (iq_ready == WAIT_OBJECT_0)
+				{
+					memcpy(eerLR, prn->outIQbufp + 256, sizeof(complex) * 126);
+					pbuffs[0] = eerLR;
+				}
+				else
+					pbuffs[0] = silentLR;
+			}
+			else
+				memcpy(prn->outLRbufp, prn->outIQbufp + 256, sizeof(complex) * 126);
 		}
-		if (!XmitBit) memset(prn->outIQbufp, 0, sizeof(complex) * 126);
+		if (!XmitBit && !low_ddc_hl2) memset(prn->outIQbufp, 0, sizeof(complex) * 126);
 		// WriteAudio (30.0, 48000, 126, prn->outIQbufp, 3);
 		// WriteAudio (60.0, 48000, 126, prn->outLRbufp, 3);
 
@@ -1273,6 +1310,14 @@ DWORD WINAPI sendProtocol1Samples(LPVOID n)
 			WriteMainLoop_HL2(prn->OutBufp);
 		else
 			WriteMainLoop(prn->OutBufp);
+		if (low_ddc_hl2)
+		{
+			// Release a producer only after its buffer has been encoded.
+			if (iq_ready == WAIT_OBJECT_0)
+				ReleaseSemaphore(prn->hobbuffsRun[0], 1, 0);
+			if (lr_ready == WAIT_OBJECT_0)
+				ReleaseSemaphore(prn->hobbuffsRun[1], 1, 0);
+		}
 	}
 	return 0;
 }

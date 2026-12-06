@@ -1499,19 +1499,15 @@ namespace Thetis
         private static string[] AddDistributionDefaults(string[] args)
         {
             var result = new List<string>(args);
-            if (!result.Any(a => a.StartsWith("-dbid:", StringComparison.OrdinalIgnoreCase)))
-                result.Add("-dbid:PY2ECM-WDSP210");
             if (!result.Any(a => string.Equals(a, "-cmasioconfig", StringComparison.OrdinalIgnoreCase)))
                 result.Add("-cmasioconfig");
             if (!result.Any(a => a.StartsWith("-datapath:", StringComparison.OrdinalIgnoreCase)))
             {
                 string portableData = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "user-data");
-                string dataPath = CanUsePortableData(portableData)
-                    ? portableData
-                    : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                        "OpenHPSDR", "Thetis-PY2ECM-2.10.4.1-Beta3");
-                Directory.CreateDirectory(dataPath);
-                result.Add("-datapath:" + dataPath);
+                // A writable portable profile is opt-in. Otherwise use Thetis's
+                // standard per-user path and let -dbid:HL2 select the HL2 DB.
+                if (CanUsePortableData(portableData))
+                    result.Add("-datapath:" + portableData);
             }
             return result.ToArray();
         }
@@ -1542,7 +1538,7 @@ namespace Thetis
 
             string userRoot = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OpenHPSDR");
-            string stamp = Path.Combine(userRoot, "PY2ECM-Beta3-DisplayAssets-v1.txt");
+            string stamp = Path.Combine(userRoot, "Thetis-DisplayAssets-v2.txt");
             if (File.Exists(stamp)) return;
 
             try
