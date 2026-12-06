@@ -11,6 +11,9 @@
     <Upgrade Id="95468271-9631-4881-8CC6-F2CA9307C732">
       <UpgradeVersion Maximum="2.10.4" IncludeMaximum="yes" Property="PY2ECM_BETA23_DETECTED" MigrateFeatures="no" />
     </Upgrade>
+    <Upgrade Id="B9AF576A-53F9-4B5E-8923-C61E71AE6134">
+      <UpgradeVersion Maximum="2.10.4" IncludeMaximum="yes" Property="PY2ECM_PREVIOUS_FINAL_DETECTED" MigrateFeatures="no" />
+    </Upgrade>
     <MediaTemplate EmbedCab="yes" />
     <PropertyRef Id="WIXNETFX4RELEASEINSTALLED" />
     <Property Id="WIX_IS_NETFRAMEWORK_480_OR_LATER_INSTALLED" Secure="yes" />
