@@ -26,6 +26,12 @@ warren@wpratt.com
 
 #include "cmcomm.h"
 
+// WDSP 2.2.0 estimator exports are linked from wdsp.lib.
+extern void create_anullEXT(int id, int run, int receivers, int reference, int rate);
+extern void destroy_anullEXT(int id);
+extern void SetEXTANULLRun(int id, int run);
+extern void SetEXTDIVAutoNull(int id, int estimator_id);
+
 sync syn  = {0};
 SYNC psyn = &syn;
 
@@ -33,10 +39,17 @@ void create_sync()
 {
 	psyn->divbuff = (double *) malloc0 (pcm->cmMAXInbound[inid (0, 0)] * sizeof (complex));
 	create_divEXT(0, 0, 2, 1024);
+	// The public Diversity inputs are synchronous DDCs from the same radio.
+	// Keep the estimator stopped until the operator enables Auto Null.
+	create_anullEXT(0, 0, 2, 0, pcm->xcm_inrate[inid(0, 0)]);
+	SetEXTDIVAutoNull(0, 0);
 }
 
 void destroy_sync()
 {
+	SetEXTANULLRun(0, 0);
+	SetEXTDIVAutoNull(0, -1);
+	destroy_anullEXT(0);
 	destroy_divEXT (0);
 	_aligned_free (psyn->divbuff);
 }

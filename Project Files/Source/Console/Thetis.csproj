@@ -699,6 +699,7 @@
     <Compile Include="DiversityForm.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="DiversityForm.AutoNull.cs" />
     <Compile Include="dsp.cs">
       <SubType>Code</SubType>
     </Compile>

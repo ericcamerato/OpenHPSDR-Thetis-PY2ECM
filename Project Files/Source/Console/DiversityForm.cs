@@ -56,7 +56,7 @@ namespace Thetis
     /// <summary>
     /// Summary description for DiversityForm.
     /// </summary>
-    public class DiversityForm : System.Windows.Forms.Form
+    public partial class DiversityForm : System.Windows.Forms.Form
     {
         //private Point p = new Point(200, 200); //MW0LGE_21c
         //private const double m_SCALEFACTOR = 10.0; //MW0LGE_21f this now applied to udR1 and udR2
@@ -161,6 +161,7 @@ namespace Thetis
             // Required for Windows Form Designer support
             //
             InitializeComponent();
+            InitializePublicAutoNull();
             Common.DoubleBufferAll(this, true);
 
             setNewNaming(true);
@@ -259,6 +260,7 @@ namespace Thetis
                     }
 
                     applyControlStyles(this, _dark_mode && ok);
+                    UpdatePublicAutoNullButton();
                 }
             }
         }
@@ -360,6 +362,7 @@ namespace Thetis
         {
             if (disposing)
             {
+                StopPublicAutoNull();
                 console.Diversity2 = false;
                 if (components != null)
                 {
@@ -2537,6 +2540,7 @@ namespace Thetis
             if (radRxSource1.Checked)
             // Audio.IQSource = 1;
             {
+                StopPublicAutoNull();
                 _extDivOutput = 0;
                 //JanusAudio.SetMercSource(1);
                 WDSP.SetEXTDIVOutput(0, 0);
@@ -2551,6 +2555,7 @@ namespace Thetis
             if (radRxSource2.Checked)
             // Audio.IQSource = 2;
             {
+                StopPublicAutoNull();
                 _extDivOutput = 1;
                 //JanusAudio.SetMercSource(2);
                 WDSP.SetEXTDIVOutput(0, 1);
@@ -2576,6 +2581,7 @@ namespace Thetis
         private void chkEnableDiversity_CheckedChanged(object sender, EventArgs e)
         {
             if (_initalising) return;
+            if (!chkEnableDiversity.Checked) StopPublicAutoNull();
             console.Diversity2 = chkEnableDiversity.Checked;
             if (chkEnableDiversity.Checked)
             {
