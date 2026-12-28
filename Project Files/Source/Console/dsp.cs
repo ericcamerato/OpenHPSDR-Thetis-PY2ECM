@@ -48,10 +48,10 @@ namespace Thetis
         #region WDSP method definitions
 
         [DllImport("wdsp.dll", EntryPoint = "OpenChannel", CallingConvention = CallingConvention.Cdecl)]
-        public static extern void OpenChannel(int channel, int in_size, int dsp_size, int input_samplerate, int dsp_rate, int output_samplerate, int type, int state, double tdelayup, double tslewup, double tdelaydown, double tslewdown, int bfo);
+        public static extern int OpenChannel(int channel, int in_size, int dsp_size, int input_samplerate, int dsp_rate, int output_samplerate, int type, int state, double tdelayup, double tslewup, double tdelaydown, double tslewdown, int bfo);
 
         [DllImport("wdsp.dll", EntryPoint = "CloseChannel", CallingConvention = CallingConvention.Cdecl)]
-        public static extern void CloseChannel(int channel);
+        public static extern int CloseChannel(int channel);
 
         [DllImport("wdsp.dll", EntryPoint = "SetInputBuffsize", CallingConvention = CallingConvention.Cdecl)]
         public static extern void SetInputBuffsize(int channel, int in_size);
@@ -270,6 +270,9 @@ namespace Thetis
 
         [DllImport("wdsp.dll", EntryPoint = "SetRXANNRMaskFloor", CallingConvention = CallingConvention.Cdecl)]
         public static extern void SetRXANNRMaskFloor(int channel, double floor_db);
+
+        [DllImport("wdsp.dll", EntryPoint = "SetRXANNROutputGain", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void SetRXANNROutputGain(int channel, double gain_db);
 
         [DllImport("wdsp.dll", EntryPoint = "SetRXANNRMaxGain", CallingConvention = CallingConvention.Cdecl)]
         public static extern void SetRXANNRMaxGain(int channel, double max_gain_db);
@@ -660,6 +663,60 @@ namespace Thetis
 
         [DllImport("wdsp.dll", EntryPoint = "SetEXTDIVRotate", CallingConvention = CallingConvention.Cdecl)]
         public static extern void SetEXTDIVRotate(int id, int nr, double* Irotate, double* Qrotate);
+
+        [DllImport("wdsp.dll", EntryPoint = "SetEXTDIVAutoNull", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void SetEXTDIVAutoNull(int id, int estimatorId);
+
+        [DllImport("wdsp.dll", EntryPoint = "SetEXTANULLRun", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void SetEXTANULLRun(int id, int run);
+
+        [DllImport("wdsp.dll", EntryPoint = "SetEXTANULLNr", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void SetEXTANULLNr(int id, int receivers, int reference);
+
+        [DllImport("wdsp.dll", EntryPoint = "SetEXTANULLMode", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void SetEXTANULLMode(int id, int mode);
+
+        [DllImport("wdsp.dll", EntryPoint = "SetEXTANULLEstBand", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void SetEXTANULLEstBand(int id, double guard, double halfWidth);
+
+        [DllImport("wdsp.dll", EntryPoint = "SetEXTANULLTau", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void SetEXTANULLTau(int id, double tau);
+
+        [DllImport("wdsp.dll", EntryPoint = "SetEXTANULLThreshold", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void SetEXTANULLThreshold(int id, double minimumCoherence);
+
+        [DllImport("wdsp.dll", EntryPoint = "SetEXTANULLHold", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void SetEXTANULLHold(int id, int hold);
+
+        [DllImport("wdsp.dll", EntryPoint = "SetEXTANULLAcquire", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void SetEXTANULLAcquire(int id);
+
+        [DllImport("wdsp.dll", EntryPoint = "SetEXTANULLNNRModel", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void SetEXTANULLNNRModel(int id, int slot);
+
+        [DllImport("wdsp.dll", EntryPoint = "SetEXTANULLCombine", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void SetEXTANULLCombine(int id, int combine);
+
+        [DllImport("wdsp.dll", EntryPoint = "GetEXTANULLCombineInfo", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void GetEXTANULLCombineInfo(int id, [Out] double[] info);
+
+        [DllImport("wdsp.dll", EntryPoint = "GetEXTANULLSearchInfo", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void GetEXTANULLSearchInfo(int id, [Out] double[] info);
+
+        [DllImport("wdsp.dll", EntryPoint = "GetEXTANULLWeights", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void GetEXTANULLWeights(int id, [Out] double[] iWeight, [Out] double[] qWeight);
+
+        [DllImport("wdsp.dll", EntryPoint = "SetEXTANULLPassband", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void SetEXTANULLPassband(int id, double low, double high);
+
+        [DllImport("wdsp.dll", EntryPoint = "SetEXTANULLShift", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void SetEXTANULLShift(int id, double shift);
+
+        [DllImport("wdsp.dll", EntryPoint = "flush_anullEXT", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void flush_anullEXT(int id);
+
+        [DllImport("wdsp.dll", EntryPoint = "GetEXTANULLInfo", CallingConvention = CallingConvention.Cdecl)]
+        public static extern void GetEXTANULLInfo(int id, [Out] double[] info);
 
         // eer
 

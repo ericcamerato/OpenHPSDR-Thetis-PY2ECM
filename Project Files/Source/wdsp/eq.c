@@ -470,6 +470,11 @@ void setSize_eqp (EQP a, int size)
 	LeaveCriticalSection (&a->csEQ);
 }
 
+int* getRunPtr_eqp (EQP a)
+{
+	return a ? &a->run : 0;
+}
+
 /********************************************************************************************************
 *																										*
 *							Partitioned Overlap-Save Equalizer:  RXA Properties							*

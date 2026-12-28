@@ -85,6 +85,8 @@ extern void flush_eqp (EQP a);
 
 extern void xeqp (EQP a);
 
+extern int* getRunPtr_eqp (EQP a);
+
 extern void setBuffers_eqp (EQP a, double* in, double* out);
 
 extern void setSamplerate_eqp (EQP a, int rate);

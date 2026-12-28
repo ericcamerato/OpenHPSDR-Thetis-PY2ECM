@@ -91,6 +91,102 @@ namespace Thetis
         [DllImport("ChannelMaster.dll", EntryPoint = "SetXcmInrate", CallingConvention = CallingConvention.Cdecl)]
         public static extern void SetXcmInrate(int in_id, int rate);
 
+        [DllImport("ChannelMaster.dll", EntryPoint = "GetRx1Vst3Stats", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern void GetRx1Vst3Stats(out long blocks, out long ticks, out long errors, out long frequency);
+
+        [DllImport("ChannelMaster.dll", EntryPoint = "SetVst3TxActive", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern void SetVst3TxActive(int active);
+
+        [DllImport("ChannelMaster.dll", EntryPoint = "SetRx1Vst3EffectSlot", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Unicode, ExactSpelling = true)]
+        public static extern int SetRx1Vst3EffectSlot(int slot,
+            [MarshalAs(UnmanagedType.LPWStr)] string path, [MarshalAs(UnmanagedType.LPWStr)] string classId);
+
+        [DllImport("ChannelMaster.dll", EntryPoint = "SetRx1Vst3EnabledSlot", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern int SetRx1Vst3EnabledSlot(int slot, int enabled);
+
+        [DllImport("ChannelMaster.dll", EntryPoint = "GetRx1Vst3ParameterCountSlot", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern int GetRx1Vst3ParameterCountSlot(int slot);
+
+        [DllImport("ChannelMaster.dll", EntryPoint = "GetRx1Vst3ParameterInfoSlot", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Unicode, ExactSpelling = true)]
+        public static extern int GetRx1Vst3ParameterInfoSlot(int slot, int index, StringBuilder title, int capacity,
+            out uint id, out int steps, out double normalized, out int flags);
+
+        [DllImport("ChannelMaster.dll", EntryPoint = "SetRx1Vst3ParameterSlot", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern int SetRx1Vst3ParameterSlot(int slot, uint id, double normalized);
+
+        [DllImport("ChannelMaster.dll", EntryPoint = "GetRx1Vst3ParameterTextSlot", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Unicode, ExactSpelling = true)]
+        public static extern int GetRx1Vst3ParameterTextSlot(int slot, uint id, double normalized,
+            StringBuilder text, int capacity);
+
+        [DllImport("ChannelMaster.dll", EntryPoint = "SwapRx1Vst3Order", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern int SwapRx1Vst3Order();
+
+        [DllImport("ChannelMaster.dll", EntryPoint = "GetRx1Vst3Order", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern int GetRx1Vst3Order();
+
+        [DllImport("ChannelMaster.dll", EntryPoint = "GetRx1Vst3OrderAt", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern int GetRx1Vst3OrderAt(int stage);
+
+        [DllImport("ChannelMaster.dll", EntryPoint = "MoveRx1Vst3Order", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern int MoveRx1Vst3Order(int from, int to);
+
+        [DllImport("ChannelMaster.dll", EntryPoint = "GetRx1Vst3SlotState", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern int GetRx1Vst3SlotState(int slot);
+
+        [DllImport("ChannelMaster.dll", EntryPoint = "OpenRx1Vst3EditorSlot", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern IntPtr OpenRx1Vst3EditorSlot(int slot, IntPtr parent, out int width, out int height);
+
+        [DllImport("ChannelMaster.dll", EntryPoint = "CloseVst3Editor", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern void CloseVst3Editor(IntPtr editorSession);
+
+        [DllImport("ChannelMaster.dll", EntryPoint = "GetTxVst3Stats", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern void GetTxVst3Stats(out long blocks, out long ticks, out long errors, out long frequency);
+
+        [DllImport("ChannelMaster.dll", EntryPoint = "SetTxVst3EffectSlot", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Unicode, ExactSpelling = true)]
+        public static extern int SetTxVst3EffectSlot(int slot,
+            [MarshalAs(UnmanagedType.LPWStr)] string path, [MarshalAs(UnmanagedType.LPWStr)] string classId);
+
+        [DllImport("ChannelMaster.dll", EntryPoint = "SetTxVst3EnabledSlot", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern int SetTxVst3EnabledSlot(int slot, int enabled);
+
+        [DllImport("ChannelMaster.dll", EntryPoint = "GetTxVst3SlotState", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern int GetTxVst3SlotState(int slot);
+
+        [DllImport("ChannelMaster.dll", EntryPoint = "SwapTxVst3Order", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern int SwapTxVst3Order();
+
+        [DllImport("ChannelMaster.dll", EntryPoint = "GetTxVst3Order", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern int GetTxVst3Order();
+
+        [DllImport("ChannelMaster.dll", EntryPoint = "GetTxVst3OrderAt", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern int GetTxVst3OrderAt(int stage);
+
+        [DllImport("ChannelMaster.dll", EntryPoint = "MoveTxVst3Order", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern int MoveTxVst3Order(int from, int to);
+
+        [DllImport("ChannelMaster.dll", EntryPoint = "OpenTxVst3EditorSlot", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern IntPtr OpenTxVst3EditorSlot(int slot, IntPtr parent, out int width, out int height);
+
+        [DllImport("ChannelMaster.dll", EntryPoint = "GetTxVst3ParameterCountSlot", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern int GetTxVst3ParameterCountSlot(int slot);
+
+        [DllImport("ChannelMaster.dll", EntryPoint = "GetTxVst3ParameterInfoSlot", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Unicode, ExactSpelling = true)]
+        public static extern int GetTxVst3ParameterInfoSlot(int slot, int index, StringBuilder title, int capacity,
+            out uint id, out int steps, out double normalized, out int flags);
+
+        [DllImport("ChannelMaster.dll", EntryPoint = "SetTxVst3ParameterSlot", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern int SetTxVst3ParameterSlot(int slot, uint id, double normalized);
+
+        [DllImport("ChannelMaster.dll", EntryPoint = "GetTxVst3ParameterTextSlot", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Unicode, ExactSpelling = true)]
+        public static extern int GetTxVst3ParameterTextSlot(int slot, uint id, double normalized,
+            StringBuilder text, int capacity);
+
+        [DllImport("ChannelMaster.dll", EntryPoint = "SaveVst3SlotState", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern int SaveVst3SlotState(int tx, int slot, [Out] byte[] buffer, int capacity);
+
+        [DllImport("ChannelMaster.dll", EntryPoint = "LoadVst3SlotState", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern int LoadVst3SlotState(int tx, int slot, byte[] buffer, int length);
+
         [DllImport("ChannelMaster.dll", EntryPoint = "SetXmtrChannelOutrate", CallingConvention = CallingConvention.Cdecl)]
         public static extern void SetXmtrChannelOutrate(int xmtr_id, int rate, bool state);
 
@@ -377,12 +473,20 @@ namespace Thetis
 
         // set in audio.cs
         private static bool mox = false;
+        private static volatile bool vst3TxActiveExportAvailable = true;
         public static bool Mox
         {
             get { return mox; }
             set         
             {
                 mox = value;
+                // Older preview ChannelMaster builds do not expose this optional
+                // RX/TX VST bypass switch. Preserve their original TX behavior.
+                if (vst3TxActiveExportAvailable)
+                {
+                    try { SetVst3TxActive(mox ? 1 : 0); }
+                    catch (EntryPointNotFoundException) { vst3TxActiveExportAvailable = false; }
+                }
                 m_cachedTxInputRate = 0;
                 if (mox)
                 {

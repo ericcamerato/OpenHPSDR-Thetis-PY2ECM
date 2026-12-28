@@ -360,6 +360,9 @@ ASALocalRun/
 
 # Local History for Visual Studio
 .localhistory/
+vst3-host/build*/
+third_party/vst3sdk/public.sdk/samples/vst/
+third_party/vst3sdk/public.sdk/source/vst/aaxwrapper/
 
 # Visual Studio History (VSHistory) files
 .vshistory/

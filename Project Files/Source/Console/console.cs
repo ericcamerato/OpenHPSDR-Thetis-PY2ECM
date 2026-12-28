@@ -758,6 +758,7 @@ namespace Thetis
             LogTool.AddLogEntry("Initialising components...", "COMP");
 
             InitializeComponent();								// Windows Forms Generated Code
+            InitialisePrivateVst3Buttons();
             InitialiseNR7Menus();
             Common.DoubleBufferAll(this, true);
 
@@ -2858,6 +2859,8 @@ namespace Thetis
         public void ExitConsole()
         {
             shutdownLogStringToPath("Inside ExitConsole()");
+            if (m_frmSetupForm != null && !m_frmSetupForm.IsDisposed)
+                m_frmSetupForm.SaveVst3BeforeRadioStops();
 
             shutdownLogStringToPath("Before recorder/player stops");
             ARP.StopRecord(out _);
@@ -28096,6 +28099,8 @@ namespace Thetis
         private byte[] id_bytes = new byte[1];
         private void chkPower_CheckedChanged(object sender, System.EventArgs e)
         {
+            if (!chkPower.Checked && m_frmSetupForm != null && !m_frmSetupForm.IsDisposed)
+                m_frmSetupForm.SaveVst3BeforeRadioStops();
             // ignore if dbman shown, prevents external sources from doing this such as midi/cat
             // whilst DB man is in use
             if (DBMan.IsVisible && chkPower.Checked)
@@ -35116,6 +35121,8 @@ namespace Thetis
         private void SetRX1Mode(DSPMode new_mode)
         {
             if (new_mode == DSPMode.FIRST || new_mode == DSPMode.LAST) return;
+            if (new_mode != _rx1_dsp_mode && m_frmSetupForm != null && !m_frmSetupForm.IsDisposed)
+                m_frmSetupForm.SaveVst3BeforeModeChanges(new_mode);
 
             //MW0LGE_21d
             Band oldBand = RX1Band;

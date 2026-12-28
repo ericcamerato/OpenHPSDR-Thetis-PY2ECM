@@ -129,4 +129,8 @@ extern void setSamplerate_cfcomp (CFCOMP a, int rate);
 
 extern void setSize_cfcomp (CFCOMP a, int size);
 
+extern int* getRunPtr_cfcomp (CFCOMP a);
+
+extern double* getGainPtr_cfcomp (CFCOMP a);
+
 #endif

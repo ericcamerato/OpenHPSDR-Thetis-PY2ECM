@@ -29,6 +29,494 @@ warren@wpratt.com
 cmaster cm  = {0};
 CMASTER pcm = &cm;
 
+// Experimental private RX1 VST3 pilot. Plug-in load/unload runs on the UI
+// thread; the RX callback only processes an already prepared instance.
+typedef void* (__cdecl *VST3_OPEN)(const wchar_t*, const wchar_t*, double, int);
+typedef int (__cdecl *VST3_PROCESS)(void*, double*, int);
+typedef int (__cdecl *VST3_LATENCY)(void*);
+typedef void (__cdecl *VST3_CLOSE)(void*);
+typedef int (__cdecl *VST3_PARAM_COUNT)(void*);
+typedef int (__cdecl *VST3_PARAM_INFO)(void*, int, wchar_t*, int, unsigned int*, int*, double*, int*);
+typedef int (__cdecl *VST3_PARAM_SET)(void*, unsigned int, double);
+typedef int (__cdecl *VST3_PARAM_TEXT)(void*, unsigned int, double, wchar_t*, int);
+typedef int (__cdecl *VST3_EDITOR_OPEN)(void*, void*, int*, int*);
+typedef void (__cdecl *VST3_EDITOR_CLOSE)(void*);
+typedef int (__cdecl *VST3_STATE_SAVE)(void*, void*, int);
+typedef int (__cdecl *VST3_STATE_LOAD)(void*, const void*, int);
+static HMODULE vst3_bridge_module;
+static VST3_OPEN vst3_open;
+static VST3_PROCESS vst3_process;
+static VST3_LATENCY vst3_latency;
+static VST3_CLOSE vst3_close;
+static VST3_PARAM_COUNT vst3_param_count;
+static VST3_PARAM_INFO vst3_param_info;
+static VST3_PARAM_SET vst3_param_set;
+static VST3_PARAM_TEXT vst3_param_text;
+static VST3_EDITOR_OPEN vst3_editor_open;
+static VST3_EDITOR_CLOSE vst3_editor_close;
+static VST3_STATE_SAVE vst3_state_save;
+static VST3_STATE_LOAD vst3_state_load;
+#define VST3_RACK_SLOTS 10
+static void* vst3_rx1_effect[VST3_RACK_SLOTS];
+static int vst3_rx1_rate[VST3_RACK_SLOTS];
+static volatile long vst3_rx1_enabled[VST3_RACK_SLOTS];
+static int vst3_rx1_order[VST3_RACK_SLOTS] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9};
+static void* vst3_tx_effect[VST3_RACK_SLOTS];
+static int vst3_tx_rate[VST3_RACK_SLOTS];
+static volatile long vst3_tx_enabled[VST3_RACK_SLOTS];
+static int vst3_tx_order[VST3_RACK_SLOTS] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9};
+static volatile long vst3_radio_ready;
+// Suppress only RX VST processing while transmitting. Do not change the saved
+// slot enable flags: RX effects resume automatically on return to receive.
+static volatile long vst3_tx_active;
+static SRWLOCK vst3_control_lock = SRWLOCK_INIT;
+static volatile __int64 vst3_rx1_blocks;
+static volatile __int64 vst3_rx1_ticks;
+static volatile __int64 vst3_rx1_errors;
+static volatile __int64 vst3_tx_blocks;
+static volatile __int64 vst3_tx_ticks;
+static volatile __int64 vst3_tx_errors;
+static LARGE_INTEGER vst3_timer_frequency;
+
+PORT void SetVst3TxActive(int active)
+{
+    _InterlockedExchange(&vst3_tx_active, active ? 1 : 0);
+}
+
+PORT
+void GetRx1Vst3Stats(__int64* blocks, __int64* ticks, __int64* errors, __int64* frequency)
+{
+	if (blocks) *blocks = _InterlockedCompareExchange64(&vst3_rx1_blocks, 0, 0);
+	if (ticks) *ticks = _InterlockedCompareExchange64(&vst3_rx1_ticks, 0, 0);
+	if (errors) *errors = _InterlockedCompareExchange64(&vst3_rx1_errors, 0, 0);
+	if (frequency) *frequency = vst3_timer_frequency.QuadPart;
+}
+
+PORT void GetTxVst3Stats(__int64* blocks, __int64* ticks, __int64* errors, __int64* frequency)
+{
+    if (blocks) *blocks = _InterlockedCompareExchange64(&vst3_tx_blocks, 0, 0);
+    if (ticks) *ticks = _InterlockedCompareExchange64(&vst3_tx_ticks, 0, 0);
+    if (errors) *errors = _InterlockedCompareExchange64(&vst3_tx_errors, 0, 0);
+    if (frequency) *frequency = vst3_timer_frequency.QuadPart;
+}
+
+PORT int GetRx1Vst3ParameterCountSlot(int slot)
+{
+    int result = 0;
+    if (slot < 0 || slot >= VST3_RACK_SLOTS) return 0;
+    AcquireSRWLockShared(&vst3_control_lock);
+    if (vst3_rx1_effect[slot] && vst3_param_count)
+        result = vst3_param_count(vst3_rx1_effect[slot]);
+    ReleaseSRWLockShared(&vst3_control_lock);
+    return result;
+}
+
+PORT int GetRx1Vst3ParameterInfoSlot(int slot, int index, wchar_t* title, int capacity,
+    unsigned int* id, int* steps, double* normalized, int* flags)
+{
+    int result = 0;
+    if (slot < 0 || slot >= VST3_RACK_SLOTS) return 0;
+    AcquireSRWLockShared(&vst3_control_lock);
+    if (vst3_rx1_effect[slot] && vst3_param_info)
+        result = vst3_param_info(vst3_rx1_effect[slot], index, title, capacity,
+            id, steps, normalized, flags);
+    ReleaseSRWLockShared(&vst3_control_lock);
+    return result;
+}
+
+PORT int SetRx1Vst3ParameterSlot(int slot, unsigned int id, double normalized)
+{
+    int result = 0;
+    if (slot < 0 || slot >= VST3_RACK_SLOTS) return 0;
+    AcquireSRWLockShared(&vst3_control_lock);
+    if (vst3_rx1_effect[slot] && vst3_param_set)
+        result = vst3_param_set(vst3_rx1_effect[slot], id, normalized);
+    ReleaseSRWLockShared(&vst3_control_lock);
+    return result;
+}
+
+PORT int GetRx1Vst3ParameterTextSlot(int slot, unsigned int id, double normalized,
+    wchar_t* text, int capacity)
+{
+    int result = 0;
+    if (slot < 0 || slot >= VST3_RACK_SLOTS) return 0;
+    AcquireSRWLockShared(&vst3_control_lock);
+    if (vst3_rx1_effect[slot] && vst3_param_text)
+        result = vst3_param_text(vst3_rx1_effect[slot], id, normalized, text, capacity);
+    ReleaseSRWLockShared(&vst3_control_lock);
+    return result;
+}
+
+// The editor owns an extra reference in the bridge. It remains valid if the
+// radio stops or the audio slot is replaced while the window is open.
+PORT void* OpenRx1Vst3EditorSlot(int slot, void* parent, int* width, int* height)
+{
+    void* effect = 0;
+    if (slot < 0 || slot >= VST3_RACK_SLOTS || !parent) return 0;
+    AcquireSRWLockShared(&vst3_control_lock);
+    if (vst3_rx1_effect[slot] && vst3_editor_open &&
+        vst3_editor_open(vst3_rx1_effect[slot], parent, width, height) > 0)
+        effect = vst3_rx1_effect[slot];
+    ReleaseSRWLockShared(&vst3_control_lock);
+    return effect;
+}
+
+PORT void CloseVst3Editor(void* effect)
+{
+    if (effect && vst3_editor_close) vst3_editor_close(effect);
+}
+
+PORT int SaveVst3SlotState(int tx, int slot, void* buffer, int capacity)
+{
+    int result = -1;
+    int stream;
+    void* effect;
+    if ((tx != 0 && tx != 1) || slot < 0 || slot >= VST3_RACK_SLOTS || capacity < 0) return -1;
+    AcquireSRWLockShared(&vst3_control_lock);
+    if (!_InterlockedAnd(&vst3_radio_ready, 1) || !vst3_state_save) {
+        ReleaseSRWLockShared(&vst3_control_lock);
+        return -1;
+    }
+    stream = inid(tx, 0);
+    EnterCriticalSection(&pcm->update[stream]);
+    effect = tx ? vst3_tx_effect[slot] : vst3_rx1_effect[slot];
+    if (effect) result = vst3_state_save(effect, buffer, capacity);
+    LeaveCriticalSection(&pcm->update[stream]);
+    ReleaseSRWLockShared(&vst3_control_lock);
+    return result;
+}
+
+PORT int LoadVst3SlotState(int tx, int slot, const void* buffer, int length)
+{
+    int result = 0;
+    int stream;
+    void* effect;
+    if ((tx != 0 && tx != 1) || slot < 0 || slot >= VST3_RACK_SLOTS || !buffer ||
+        length < 12 || length > 2 * 1024 * 1024 + 12) return 0;
+    AcquireSRWLockShared(&vst3_control_lock);
+    if (!_InterlockedAnd(&vst3_radio_ready, 1) || !vst3_state_load) {
+        ReleaseSRWLockShared(&vst3_control_lock);
+        return 0;
+    }
+    stream = inid(tx, 0);
+    EnterCriticalSection(&pcm->update[stream]);
+    effect = tx ? vst3_tx_effect[slot] : vst3_rx1_effect[slot];
+    if (effect) result = vst3_state_load(effect, buffer, length);
+    LeaveCriticalSection(&pcm->update[stream]);
+    ReleaseSRWLockShared(&vst3_control_lock);
+    return result;
+}
+
+PORT void* OpenTxVst3EditorSlot(int slot, void* parent, int* width, int* height)
+{
+    void* effect = 0;
+    if (slot < 0 || slot >= VST3_RACK_SLOTS || !parent) return 0;
+    AcquireSRWLockShared(&vst3_control_lock);
+    if (vst3_tx_effect[slot] && vst3_editor_open &&
+        vst3_editor_open(vst3_tx_effect[slot], parent, width, height) > 0)
+        effect = vst3_tx_effect[slot];
+    ReleaseSRWLockShared(&vst3_control_lock);
+    return effect;
+}
+
+PORT int GetTxVst3SlotState(int slot)
+{
+    int state;
+    if (slot < 0 || slot >= VST3_RACK_SLOTS) return -1;
+    AcquireSRWLockShared(&vst3_control_lock);
+    state = vst3_tx_effect[slot] ? (int)_InterlockedAnd(&vst3_tx_enabled[slot], 1) : -1;
+    ReleaseSRWLockShared(&vst3_control_lock);
+    return state;
+}
+
+PORT int SetTxVst3EnabledSlot(int slot, int enabled)
+{
+    if (slot < 0 || slot >= VST3_RACK_SLOTS) return 0;
+    AcquireSRWLockExclusive(&vst3_control_lock);
+    if (!vst3_tx_effect[slot]) { ReleaseSRWLockExclusive(&vst3_control_lock); return 0; }
+    _InterlockedExchange(&vst3_tx_enabled[slot], enabled ? 1 : 0);
+    ReleaseSRWLockExclusive(&vst3_control_lock);
+    return 1;
+}
+
+PORT int SwapTxVst3Order()
+{
+    int stream, temp;
+    AcquireSRWLockExclusive(&vst3_control_lock);
+    if (!_InterlockedAnd(&vst3_radio_ready, 1)) { ReleaseSRWLockExclusive(&vst3_control_lock); return -1; }
+    stream = inid(1, 0);
+    EnterCriticalSection(&pcm->update[stream]);
+    temp = vst3_tx_order[0]; vst3_tx_order[0] = vst3_tx_order[1]; vst3_tx_order[1] = temp;
+    LeaveCriticalSection(&pcm->update[stream]);
+    temp = vst3_tx_order[0];
+    ReleaseSRWLockExclusive(&vst3_control_lock);
+    return temp;
+}
+
+PORT int GetTxVst3Order() { return vst3_tx_order[0]; }
+
+PORT int GetTxVst3OrderAt(int stage)
+{
+    int slot;
+    if (stage < 0 || stage >= VST3_RACK_SLOTS) return -1;
+    AcquireSRWLockShared(&vst3_control_lock);
+    slot = vst3_tx_order[stage];
+    ReleaseSRWLockShared(&vst3_control_lock);
+    return slot;
+}
+
+PORT int MoveTxVst3Order(int from, int to)
+{
+    int stream, slot, i;
+    if (from < 0 || from >= VST3_RACK_SLOTS || to < 0 || to >= VST3_RACK_SLOTS) return -1;
+    AcquireSRWLockExclusive(&vst3_control_lock);
+    if (!_InterlockedAnd(&vst3_radio_ready, 1)) { ReleaseSRWLockExclusive(&vst3_control_lock); return -1; }
+    stream = inid(1, 0);
+    EnterCriticalSection(&pcm->update[stream]);
+    slot = vst3_tx_order[from];
+    if (from < to) for (i = from; i < to; i++) vst3_tx_order[i] = vst3_tx_order[i + 1];
+    else for (i = from; i > to; i--) vst3_tx_order[i] = vst3_tx_order[i - 1];
+    vst3_tx_order[to] = slot;
+    LeaveCriticalSection(&pcm->update[stream]);
+    ReleaseSRWLockExclusive(&vst3_control_lock);
+    return 1;
+}
+
+PORT int GetTxVst3ParameterCountSlot(int slot)
+{
+    int result = 0;
+    if (slot < 0 || slot >= VST3_RACK_SLOTS) return 0;
+    AcquireSRWLockShared(&vst3_control_lock);
+    if (vst3_tx_effect[slot] && vst3_param_count) result = vst3_param_count(vst3_tx_effect[slot]);
+    ReleaseSRWLockShared(&vst3_control_lock);
+    return result;
+}
+
+PORT int GetTxVst3ParameterInfoSlot(int slot, int index, wchar_t* title, int capacity,
+    unsigned int* id, int* steps, double* normalized, int* flags)
+{
+    int result = 0;
+    if (slot < 0 || slot >= VST3_RACK_SLOTS) return 0;
+    AcquireSRWLockShared(&vst3_control_lock);
+    if (vst3_tx_effect[slot] && vst3_param_info)
+        result = vst3_param_info(vst3_tx_effect[slot], index, title, capacity, id, steps, normalized, flags);
+    ReleaseSRWLockShared(&vst3_control_lock);
+    return result;
+}
+
+PORT int SetTxVst3ParameterSlot(int slot, unsigned int id, double value)
+{
+    int result = 0;
+    if (slot < 0 || slot >= VST3_RACK_SLOTS) return 0;
+    AcquireSRWLockShared(&vst3_control_lock);
+    if (vst3_tx_effect[slot] && vst3_param_set) result = vst3_param_set(vst3_tx_effect[slot], id, value);
+    ReleaseSRWLockShared(&vst3_control_lock);
+    return result;
+}
+
+PORT int GetTxVst3ParameterTextSlot(int slot, unsigned int id, double value, wchar_t* text, int capacity)
+{
+    int result = 0;
+    if (slot < 0 || slot >= VST3_RACK_SLOTS) return 0;
+    AcquireSRWLockShared(&vst3_control_lock);
+    if (vst3_tx_effect[slot] && vst3_param_text)
+        result = vst3_param_text(vst3_tx_effect[slot], id, value, text, capacity);
+    ReleaseSRWLockShared(&vst3_control_lock);
+    return result;
+}
+
+static int ensure_vst3_bridge()
+{
+        if (!vst3_bridge_module)
+        {
+			wchar_t bridge_path[MAX_PATH];
+			wchar_t* filename;
+			HMODULE self = GetModuleHandleW(L"ChannelMaster.dll");
+            if (!self || !GetModuleFileNameW(self, bridge_path, MAX_PATH)) return 0;
+			filename = wcsrchr(bridge_path, L'\\');
+			if (!filename || wcscpy_s(filename + 1,
+				MAX_PATH - (size_t)(filename + 1 - bridge_path),
+				L"thetis_vst3_bridge.dll")) return 0;
+			vst3_bridge_module = LoadLibraryW(bridge_path);
+            if (!vst3_bridge_module) return 0;
+            vst3_open = (VST3_OPEN)GetProcAddress(vst3_bridge_module, "ThetisVst3Open");
+            vst3_process = (VST3_PROCESS)GetProcAddress(vst3_bridge_module, "ThetisVst3Process");
+            vst3_latency = (VST3_LATENCY)GetProcAddress(vst3_bridge_module, "ThetisVst3Latency");
+            vst3_close = (VST3_CLOSE)GetProcAddress(vst3_bridge_module, "ThetisVst3Close");
+            vst3_param_count = (VST3_PARAM_COUNT)GetProcAddress(vst3_bridge_module, "ThetisVst3ParameterCount");
+            vst3_param_info = (VST3_PARAM_INFO)GetProcAddress(vst3_bridge_module, "ThetisVst3ParameterInfo");
+            vst3_param_set = (VST3_PARAM_SET)GetProcAddress(vst3_bridge_module, "ThetisVst3SetParameter");
+            vst3_param_text = (VST3_PARAM_TEXT)GetProcAddress(vst3_bridge_module, "ThetisVst3ParameterText");
+            vst3_editor_open = (VST3_EDITOR_OPEN)GetProcAddress(vst3_bridge_module, "ThetisVst3OpenEditor");
+            vst3_editor_close = (VST3_EDITOR_CLOSE)GetProcAddress(vst3_bridge_module, "ThetisVst3CloseEditor");
+            vst3_state_save = (VST3_STATE_SAVE)GetProcAddress(vst3_bridge_module, "ThetisVst3SaveState");
+            vst3_state_load = (VST3_STATE_LOAD)GetProcAddress(vst3_bridge_module, "ThetisVst3LoadState");
+			if (!vst3_open || !vst3_process || !vst3_close || !vst3_latency ||
+                !vst3_param_count || !vst3_param_info || !vst3_param_set || !vst3_param_text ||
+                !vst3_editor_open || !vst3_editor_close ||
+                !vst3_state_save || !vst3_state_load)
+			{
+				FreeLibrary(vst3_bridge_module);
+				vst3_bridge_module = 0;
+				return 0;
+			}
+        }
+        return 1;
+}
+
+PORT
+int SetRx1Vst3EffectSlot(int slot, const wchar_t* path, const wchar_t* classId)
+{
+    void* next = 0;
+    void* previous;
+    int stream;
+	int latency = 0;
+    if (slot < 0 || slot >= VST3_RACK_SLOTS) return -5;
+    if (!_InterlockedAnd(&vst3_radio_ready, 1)) return -1;
+    if (path && path[0])
+    {
+        if (!ensure_vst3_bridge()) return -2;
+        next = vst3_open(path, classId, pcm->rcvr[0].ch_outrate, pcm->rcvr[0].ch_outsize);
+        if (!next) return -4;
+		latency = vst3_latency(next);
+    }
+	AcquireSRWLockExclusive(&vst3_control_lock);
+	if (!_InterlockedAnd(&vst3_radio_ready, 1))
+    {
+        if (next) vst3_close(next);
+		ReleaseSRWLockExclusive(&vst3_control_lock);
+        return -1;
+    }
+    stream = inid(0, 0);
+    EnterCriticalSection(&pcm->update[stream]);
+    previous = vst3_rx1_effect[slot];
+    vst3_rx1_effect[slot] = next;
+    vst3_rx1_rate[slot] = next ? pcm->rcvr[0].ch_outrate : 0;
+	_InterlockedExchange64(&vst3_rx1_blocks, 0);
+	_InterlockedExchange64(&vst3_rx1_ticks, 0);
+	_InterlockedExchange64(&vst3_rx1_errors, 0);
+    _InterlockedExchange(&vst3_rx1_enabled[slot], next ? 1 : 0);
+    LeaveCriticalSection(&pcm->update[stream]);
+    if (previous) vst3_close(previous);
+	ReleaseSRWLockExclusive(&vst3_control_lock);
+	return latency;
+}
+
+PORT int SetTxVst3EffectSlot(int slot, const wchar_t* path, const wchar_t* classId)
+{
+    void* next = 0;
+    void* previous;
+    int stream, rate, size;
+    int latency = 0;
+    if (slot < 0 || slot >= VST3_RACK_SLOTS) return -5;
+    if (!_InterlockedAnd(&vst3_radio_ready, 1)) return -1;
+    stream = inid(1, 0);
+    rate = pcm->xcm_inrate[stream];
+    size = pcm->xcm_insize[stream];
+    if (path && path[0]) {
+        if (!ensure_vst3_bridge()) return -2;
+        next = vst3_open(path, classId, rate, size);
+        if (!next) return -4;
+        latency = vst3_latency(next);
+    }
+    AcquireSRWLockExclusive(&vst3_control_lock);
+    if (!_InterlockedAnd(&vst3_radio_ready, 1)) {
+        if (next) vst3_close(next);
+        ReleaseSRWLockExclusive(&vst3_control_lock);
+        return -1;
+    }
+    EnterCriticalSection(&pcm->update[stream]);
+    previous = vst3_tx_effect[slot];
+    vst3_tx_effect[slot] = next;
+    vst3_tx_rate[slot] = next ? rate : 0;
+    // Never put a newly loaded TX effect on air without an explicit Enable.
+    _InterlockedExchange(&vst3_tx_enabled[slot], 0);
+    _InterlockedExchange64(&vst3_tx_blocks, 0);
+    _InterlockedExchange64(&vst3_tx_ticks, 0);
+    _InterlockedExchange64(&vst3_tx_errors, 0);
+    LeaveCriticalSection(&pcm->update[stream]);
+    if (previous) vst3_close(previous);
+    ReleaseSRWLockExclusive(&vst3_control_lock);
+    return latency;
+}
+
+PORT
+int SetRx1Vst3EnabledSlot(int slot, int enabled)
+{
+    if (slot < 0 || slot >= VST3_RACK_SLOTS) return 0;
+	AcquireSRWLockExclusive(&vst3_control_lock);
+	if (!vst3_rx1_effect[slot])
+	{
+		ReleaseSRWLockExclusive(&vst3_control_lock);
+		return 0;
+	}
+    _InterlockedExchange(&vst3_rx1_enabled[slot], enabled ? 1 : 0);
+	ReleaseSRWLockExclusive(&vst3_control_lock);
+    return 1;
+}
+
+PORT int SwapRx1Vst3Order()
+{
+    int stream, temp;
+    AcquireSRWLockExclusive(&vst3_control_lock);
+    if (!_InterlockedAnd(&vst3_radio_ready, 1)) {
+        ReleaseSRWLockExclusive(&vst3_control_lock);
+        return -1;
+    }
+    stream = inid(0, 0);
+    EnterCriticalSection(&pcm->update[stream]);
+    temp = vst3_rx1_order[0];
+    vst3_rx1_order[0] = vst3_rx1_order[1];
+    vst3_rx1_order[1] = temp;
+    LeaveCriticalSection(&pcm->update[stream]);
+    temp = vst3_rx1_order[0];
+    ReleaseSRWLockExclusive(&vst3_control_lock);
+    return temp;
+}
+
+PORT int GetRx1Vst3Order()
+{
+    return vst3_rx1_order[0];
+}
+
+PORT int GetRx1Vst3OrderAt(int stage)
+{
+    int slot;
+    if (stage < 0 || stage >= VST3_RACK_SLOTS) return -1;
+    AcquireSRWLockShared(&vst3_control_lock);
+    slot = vst3_rx1_order[stage];
+    ReleaseSRWLockShared(&vst3_control_lock);
+    return slot;
+}
+
+PORT int MoveRx1Vst3Order(int from, int to)
+{
+    int stream, slot, i;
+    if (from < 0 || from >= VST3_RACK_SLOTS || to < 0 || to >= VST3_RACK_SLOTS) return -1;
+    AcquireSRWLockExclusive(&vst3_control_lock);
+    if (!_InterlockedAnd(&vst3_radio_ready, 1)) { ReleaseSRWLockExclusive(&vst3_control_lock); return -1; }
+    stream = inid(0, 0);
+    EnterCriticalSection(&pcm->update[stream]);
+    slot = vst3_rx1_order[from];
+    if (from < to) for (i = from; i < to; i++) vst3_rx1_order[i] = vst3_rx1_order[i + 1];
+    else for (i = from; i > to; i--) vst3_rx1_order[i] = vst3_rx1_order[i - 1];
+    vst3_rx1_order[to] = slot;
+    LeaveCriticalSection(&pcm->update[stream]);
+    ReleaseSRWLockExclusive(&vst3_control_lock);
+    return 1;
+}
+
+PORT int GetRx1Vst3SlotState(int slot)
+{
+    int state;
+    if (slot < 0 || slot >= VST3_RACK_SLOTS) return -1;
+    AcquireSRWLockShared(&vst3_control_lock);
+    state = vst3_rx1_effect[slot] ?
+        (int)_InterlockedAnd(&vst3_rx1_enabled[slot], 1) : -1;
+    ReleaseSRWLockShared(&vst3_control_lock);
+    return state;
+}
+
 // standard receiver
 void create_rcvr()
 {
@@ -319,6 +807,10 @@ void create_cmaster()
 	create_cmasio();
 	create_router(0);
 	pcm->panalalloc = (ANALYZERS)create_analyzer_alloc(32, 40);
+	QueryPerformanceFrequency(&vst3_timer_frequency);
+	AcquireSRWLockExclusive(&vst3_control_lock);
+	_InterlockedExchange(&vst3_radio_ready, 1);
+	ReleaseSRWLockExclusive(&vst3_control_lock);
 	// alloc_analyzer(1, 0, 262144);
 	// alloc_analyzer(1, 0, 16384);
 }
@@ -326,6 +818,22 @@ void create_cmaster()
 void destroy_cmaster()
 {
 	int i;
+	void* effect;
+	AcquireSRWLockExclusive(&vst3_control_lock);
+	_InterlockedExchange(&vst3_radio_ready, 0);
+	for (i = 0; i < VST3_RACK_SLOTS; i++) {
+		_InterlockedExchange(&vst3_rx1_enabled[i], 0);
+		effect = vst3_rx1_effect[i];
+		vst3_rx1_effect[i] = 0;
+		vst3_rx1_rate[i] = 0;
+		if (effect && vst3_close) vst3_close(effect);
+		_InterlockedExchange(&vst3_tx_enabled[i], 0);
+		effect = vst3_tx_effect[i];
+		vst3_tx_effect[i] = 0;
+		vst3_tx_rate[i] = 0;
+		if (effect && vst3_close) vst3_close(effect);
+	}
+	ReleaseSRWLockExclusive(&vst3_control_lock);
 	destroy_analyzer_alloc();
 	destroy_router(0, 0);
 	destroy_cmasio();
@@ -368,6 +876,36 @@ void xcmaster (int stream)
 
 		for (j = 0; j < pcm->cmSubRCVR; j++)
 			fexchange0 (chid (stream, j), pcm->in[stream], pcm->rcvr[rx].audio[j], &error);		// dsp
+		if (rx == 0 && vst3_process && !_InterlockedAnd(&vst3_tx_active, 1))
+		{
+			int stage;
+			for (stage = 0; stage < VST3_RACK_SLOTS; stage++)
+			{
+				int slot = vst3_rx1_order[stage];
+				if (vst3_rx1_effect[slot] &&
+					_InterlockedAnd(&vst3_rx1_enabled[slot], 1) &&
+					vst3_rx1_rate[slot] == pcm->rcvr[0].ch_outrate)
+				{
+					LARGE_INTEGER started, finished;
+					int result;
+					QueryPerformanceCounter(&started);
+					result = vst3_process(vst3_rx1_effect[slot],
+						pcm->rcvr[0].audio[0], pcm->rcvr[0].ch_outsize);
+					QueryPerformanceCounter(&finished);
+					if (result > 0)
+					{
+						_InterlockedIncrement64(&vst3_rx1_blocks);
+						_InterlockedExchangeAdd64(&vst3_rx1_ticks,
+							finished.QuadPart - started.QuadPart);
+					}
+					else if (result < 0)
+					{
+						_InterlockedIncrement64(&vst3_rx1_errors);
+						_InterlockedExchange(&vst3_rx1_enabled[slot], 0);
+					}
+				}
+			}
+		}
 		xpipe (stream, 1, pcm->rcvr[rx].audio);
 		for (j = 0; j < pcm->cmSubRCVR; j++)
 		{
@@ -389,6 +927,36 @@ void xcmaster (int stream)
 				memset (pcm->in[stream], 0, pcm->xcm_insize[stream] * sizeof (complex));
 		}
 		xpipe (stream, 0, pcm->in);
+		// Process microphone audio before DEXP/VOX and the transmitter DSP.
+		// The post-DSP output is IQ and must never be sent through an audio VST.
+		// Keep the TX rack processing/warm as in the approved preview. Only the
+		// RX rack is suspended during TX, avoiding a cold first PTT block.
+		if (tx == 0 && vst3_process)
+		{
+			int stage;
+			for (stage = 0; stage < VST3_RACK_SLOTS; stage++)
+			{
+				int slot = vst3_tx_order[stage];
+				if (vst3_tx_effect[slot] &&
+					_InterlockedAnd(&vst3_tx_enabled[slot], 1) &&
+					vst3_tx_rate[slot] == pcm->xcm_inrate[stream])
+				{
+					LARGE_INTEGER started, finished;
+					int result;
+					QueryPerformanceCounter(&started);
+					result = vst3_process(vst3_tx_effect[slot],
+						pcm->in[stream], pcm->xcm_insize[stream]);
+					QueryPerformanceCounter(&finished);
+					if (result > 0) {
+						_InterlockedIncrement64(&vst3_tx_blocks);
+						_InterlockedExchangeAdd64(&vst3_tx_ticks, finished.QuadPart - started.QuadPart);
+					} else if (result < 0) {
+						_InterlockedIncrement64(&vst3_tx_errors);
+						_InterlockedExchange(&vst3_tx_enabled[slot], 0);
+					}
+				}
+			}
+		}
 		xdexp (tx);																				// vox-dexp
 		fexchange0 (chid (stream, 0), pcm->in[stream], pcm->xmtr[tx].out[0], &error);			// dsp
 		// WriteAudio(10.0, pcm->xmtr[tx].ch_outrate, pcm->xmtr[tx].ch_outsize, pcm->xmtr[tx].out[0], 3);

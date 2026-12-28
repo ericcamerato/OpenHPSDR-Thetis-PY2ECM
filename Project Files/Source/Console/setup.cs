@@ -144,6 +144,7 @@ namespace Thetis
             Initialize3DViewControls();
             InitializeNNRControls();
             InitializeNR7Controls();
+            InitializeVst3Catalogue();
 
             _frmBandwidth = new frmBandwidth();
 

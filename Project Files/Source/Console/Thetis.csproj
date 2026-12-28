@@ -676,6 +676,7 @@
     <Compile Include="console.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="Console.Vst3.cs" />
     <Compile Include="cwedit.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -820,6 +821,7 @@
     <Compile Include="setup.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="Setup.Vst3.cs" />
     <Compile Include="setup.designer.cs">
       <DependentUpon>setup.cs</DependentUpon>
     </Compile>

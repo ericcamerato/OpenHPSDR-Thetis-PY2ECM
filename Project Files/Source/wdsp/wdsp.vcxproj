@@ -170,6 +170,7 @@
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
+      <TreatSpecificWarningsAsErrors>4013;4133;%(TreatSpecificWarningsAsErrors)</TreatSpecificWarningsAsErrors>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <Optimization>MaxSpeed</Optimization>
       <FunctionLevelLinking>true</FunctionLevelLinking>
@@ -196,6 +197,7 @@
       <AdditionalDependencies>../../lib/fftw_$(HPSDR_PLATFORM)/libfftw3-3.lib;avrt.lib;%(AdditionalDependencies);../../lib/NR_Algorithms_$(HPSDR_PLATFORM)/rnnoise.lib;../../lib/NR_Algorithms_$(HPSDR_PLATFORM)/specbleach.lib</AdditionalDependencies>
       <AdditionalLibraryDirectories>../../lib/fftw_$(HPSDR_PLATFORM)</AdditionalLibraryDirectories>
       <LinkTimeCodeGeneration>UseLinkTimeCodeGeneration</LinkTimeCodeGeneration>
+      <GenerateMapFile>true</GenerateMapFile>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
@@ -273,7 +275,9 @@
     <ClInclude Include="slew.h" />
     <ClInclude Include="snb.h" />
     <ClInclude Include="ssql.h" />
-    <ClInclude Include="syncbuffs.h" />
+    <ClInclude Include="anull.h" />
+    <ClInclude Include="functions.h" />
+    <ClInclude Include="wdsp_platform.h" />
     <ClInclude Include="TXA.h" />
     <ClInclude Include="utilities.h" />
     <ClInclude Include="varsamp.h" />
@@ -288,6 +292,7 @@
     <ClCompile Include="ammod.c" />
     <ClCompile Include="amsq.c" />
     <ClCompile Include="analyzer.c" />
+    <ClCompile Include="anull.c" />
     <ClCompile Include="anf.c" />
     <ClCompile Include="anr.c" />
     <ClCompile Include="apfshadow.c" />
@@ -312,12 +317,12 @@
     <ClCompile Include="fcurve.c" />
     <ClCompile Include="firmin.c" />
     <ClCompile Include="fmd.c" />
+    <ClCompile Include="functions.c" />
     <ClCompile Include="gain.c" />
     <ClCompile Include="gaussian.c" />
     <ClCompile Include="gen.c" />
     <ClCompile Include="icfir.c" />
     <ClCompile Include="iir.c" />
-    <ClCompile Include="impulse_cache.c" />
     <ClCompile Include="iqc.c" />
     <ClCompile Include="lmath.c" />
     <ClCompile Include="matchedCW.c" />
@@ -360,7 +365,6 @@
     <ClCompile Include="snb.c" />
     <ClCompile Include="snoop.c" />
     <ClCompile Include="ssql.c" />
-    <ClCompile Include="syncbuffs.c" />
     <ClCompile Include="TXA.c" />
     <ClCompile Include="utilities.c" />
     <ClCompile Include="varsamp.c" />

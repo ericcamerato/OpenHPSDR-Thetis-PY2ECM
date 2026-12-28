@@ -60,7 +60,7 @@
             "N1GP, Rick (Firmware related changes)",
             "W4WMT, Bryan (Resampler, VAC & cmASIO)",
             "MI0BOT, Reid Campbell (Hermes Lite 2 integration)",
-            "PY2ECM, Eric Camerato (this edition and WDSP 2.11 integration)",
+            "PY2ECM, Eric Camerato (this edition and WDSP 2.2.0 integration)",
             "PY5VB, Luis Antonio Villas Boas (HL2+ testing and feedback)",
             "N9BC, Brent Crier (DeepFist neural CW model, MIT license)",
             "N8SDR, Rick Langford (Lyra SDR project and model distribution)",

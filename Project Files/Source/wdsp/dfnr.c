@@ -74,7 +74,7 @@ void create_dfnr(int channel, int size, double* buffer, int rate)
     p->output_gain = dfnr_output_gain[channel] > 0.0f ? dfnr_output_gain[channel] : 1.0f;
 }
 
-/* Compensate only NR7's output level; other RX modes and TX are unchanged. */
+/* Gain is applied only after DeepFilterNet3. Other RX modes and TX are unchanged. */
 PORT int SetRXADFNOutputGain(int channel, float gain_db)
 {
     float gain;
@@ -200,7 +200,7 @@ PORT int SetRXADFNRun(int channel, int run)
             if (!dfnr_library) FreeLibrary(library);
             return 0;
         }
-        fresh = create(model, dfnr_settings_set[channel] ? dfnr_attenuation[channel] : 18.0f, 0);
+        fresh = create(model, dfnr_settings_set[channel] ? dfnr_attenuation[channel] : 40.0f, 0);
         if (!fresh) {
             if (!dfnr_library) FreeLibrary(library);
             return 0;
