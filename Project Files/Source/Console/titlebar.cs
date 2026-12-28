@@ -50,7 +50,7 @@ namespace Thetis
 {
     class TitleBar
     {
-        public const string BUILD_NAME = "PY2ECM WDSP 2.2.0 VST3 Experimental";
+        public const string BUILD_NAME = "PY2ECM WDSP 2.2.0";
         public static string GetString(bool bWithFirmware = true)
         {
             string sRevision = "." + Common.GetRevision();

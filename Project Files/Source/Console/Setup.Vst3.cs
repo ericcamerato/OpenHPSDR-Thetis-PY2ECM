@@ -1087,6 +1087,9 @@ namespace Thetis
                 !IsClarityAllowed(selectedName, selected.Item2))
             {
                 lblVst3ScanStatus.Text = "Clarity is unavailable in this experimental release because of stability issues.";
+                MessageBox.Show(vst3RackForm ?? (IWin32Window)this,
+                    "This Clarity plug-in is disabled in the public experimental build because it has hung or crashed during the isolated load test. No effect was added.",
+                    "VST3 load blocked", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             if (IsClarityAllowed(selectedName, selected.Item2) &&
@@ -1187,6 +1190,9 @@ namespace Thetis
                 !IsClarityAllowed(selectedName, selected.Item2))
             {
                 lblVst3ScanStatus.Text = "Clarity is unavailable in this experimental release because of stability issues.";
+                MessageBox.Show(vst3RackForm ?? (IWin32Window)this,
+                    "This Clarity plug-in is disabled in the public experimental build because it has hung or crashed during the isolated load test. No effect was added.",
+                    "VST3 load blocked", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             if (IsClarityAllowed(selectedName, selected.Item2) &&
