@@ -46,7 +46,7 @@ Copy-Item -LiteralPath (Join-Path $repo 'THIRD-PARTY-NOTICES.txt') -Destination 
 Copy-Item -LiteralPath (Join-Path $repo 'third_party\vst3sdk\LICENSE.txt') -Destination (Join-Path $payload 'VST3-SDK-LICENSE.txt') -Force
 Copy-Item -LiteralPath (Join-Path $repo 'Project Files\Source\Console\THIRD-PARTY-NEURAL-CW.txt') -Destination (Join-Path $payload 'THIRD-PARTY-NEURAL-CW.txt') -Force
 @(
-    'Thetis PY2ECM v2.10.4.3 Beta 1',
+    'Thetis PY2ECM v2.10.4.3 Beta 1 revision 1',
     "Corresponding source commit: $commit",
     'Source repository: https://github.com/ericcamerato/OpenHPSDR-Thetis-PY2ECM',
     'Native dependencies are unchanged from the verified v2.10.4.2 portable asset.',
@@ -63,7 +63,7 @@ $privatePaths = @(Get-ChildItem -LiteralPath $payload -Recurse -File | Where-Obj
 })
 if ($privatePaths.Count -ne 0) { throw 'Refusing to package private hardware or database files.' }
 
-$portable = Join-Path $output 'Thetis-PY2ECM-v2.10.4.3-beta1-x64-portable.zip'
+$portable = Join-Path $output 'Thetis-PY2ECM-v2.10.4.3-beta1-r1-x64-portable.zip'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 [IO.Compression.ZipFile]::CreateFromDirectory($payload, $portable,
     [IO.Compression.CompressionLevel]::Optimal, $false)
@@ -73,7 +73,7 @@ New-Item -ItemType Directory -Path $wixWork | Out-Null
 $harvest = Join-Path $wixWork 'AppFiles.wxs'
 $installer = Join-Path $repo 'packaging\FinalInstaller.wxs'
 $transform = Join-Path $repo 'packaging\HarvestX64.xslt'
-$msi = Join-Path $output 'Thetis-PY2ECM-v2.10.4.3-beta1-x64.msi'
+$msi = Join-Path $output 'Thetis-PY2ECM-v2.10.4.3-beta1-r1-x64.msi'
 Push-Location $repo
 try {
     & (Join-Path $wix 'heat.exe') dir $payload -cg AppFiles -dr INSTALLFOLDER -gg -sfrag -srd -sreg -t $transform -var var.PayloadRoot -out $harvest

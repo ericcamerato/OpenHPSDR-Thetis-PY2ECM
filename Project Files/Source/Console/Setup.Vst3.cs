@@ -1,6 +1,8 @@
 // Experimental VST3 host for the public PY2ECM build.
 // Modified by PY2ECM on 2026-12-31: enable Clarity Vx/Pro Mono and Stereo
 // in the experimental 2.10.4.3 Beta 1, with preflight and crash guard kept.
+// Modified by PY2ECM on 2026-12-31: accept newly discovered Clarity classes
+// and show a copyable diagnostic if an effect cannot be loaded.
 using System.Collections.Generic;
 using System.Linq;
 using Midi2Cat.IO;
@@ -69,14 +71,6 @@ namespace Thetis
         private bool vst3ScanRunning;
         private bool vst3WarningShown;
         private bool vst3RackFileBusy;
-        private static readonly string[] ClarityTestClassIds =
-        {
-            "5653544F4E524D636C61726974792076", // Clarity Vx Mono
-            "5653544F4E5253636C61726974792076", // Clarity Vx Stereo
-            "5653544E4E524D636C61726974792076", // Clarity Vx Pro Mono
-            "5653544E4E5253636C61726974792076"  // Clarity Vx Pro Stereo
-        };
-
         private static bool ClarityTestEnabled
         {
             // Clarity is experimental in 2.10.4.3 Beta 1; preflight remains mandatory.
@@ -87,7 +81,61 @@ namespace Thetis
         {
             return ClarityTestEnabled && !String.IsNullOrEmpty(name) &&
                 name.IndexOf("Clarity", StringComparison.OrdinalIgnoreCase) >= 0 &&
-                ClarityTestClassIds.Contains(classId ?? String.Empty);
+                !String.IsNullOrWhiteSpace(classId);
+        }
+
+        private void ShowVst3LoadError(IWin32Window owner, string chain, string name,
+            string module, string classId, string phase, string detail)
+        {
+            string report = "Thetis VST3 load report (no data sent automatically)" + Environment.NewLine +
+                "Version: " + typeof(Setup).Assembly.GetName().Version + Environment.NewLine +
+                "Chain: " + chain + Environment.NewLine +
+                "Effect: " + name + Environment.NewLine +
+                "Module: " + module + Environment.NewLine +
+                "Class ID: " + classId + Environment.NewLine +
+                "Phase: " + phase + Environment.NewLine +
+                "Error: " + detail + Environment.NewLine +
+                "Windows: " + Environment.OSVersion.VersionString;
+            using (Form dialog = new Form())
+            using (TextBox text = new TextBox())
+            using (Button copy = new Button())
+            using (Button close = new Button())
+            {
+                dialog.Text = "VST3 load error - report to PY2ECM";
+                dialog.StartPosition = FormStartPosition.CenterParent;
+                dialog.Size = new Size(760, 360);
+                dialog.MinimumSize = new Size(560, 280);
+                text.Multiline = true;
+                text.ReadOnly = true;
+                text.ScrollBars = ScrollBars.Both;
+                text.WordWrap = false;
+                text.Text = report;
+                text.Dock = DockStyle.Fill;
+                Panel footer = new Panel { Dock = DockStyle.Bottom, Height = 46 };
+                copy.Text = "Copy report";
+                copy.Size = new Size(110, 30);
+                copy.Location = new Point(10, 8);
+                copy.Click += (sender, args) =>
+                {
+                    try { Clipboard.SetText(report); }
+                    catch (Exception error)
+                    {
+                        MessageBox.Show(dialog, "Could not access the clipboard: " + error.Message +
+                            "\nYou can still select and copy the report text.",
+                            "Copy report", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    }
+                };
+                close.Text = "Close";
+                close.Size = new Size(80, 30);
+                close.Location = new Point(130, 8);
+                close.Click += (sender, args) => dialog.Close();
+                footer.Controls.Add(copy);
+                footer.Controls.Add(close);
+                dialog.Controls.Add(text);
+                dialog.Controls.Add(footer);
+                dialog.AcceptButton = close;
+                dialog.ShowDialog(owner);
+            }
         }
 
         private string ClarityCrashMarkerPath
@@ -1087,15 +1135,6 @@ namespace Thetis
                 return;
             }
             string selectedName = choice.Text;
-            if (selectedName.IndexOf("Clarity", StringComparison.OrdinalIgnoreCase) >= 0 &&
-                !IsClarityAllowed(selectedName, selected.Item2))
-            {
-                lblVst3ScanStatus.Text = "Clarity is unavailable in this experimental release because of stability issues.";
-                MessageBox.Show(vst3RackForm ?? (IWin32Window)this,
-                    "This Clarity plug-in is disabled in the public experimental build because it has hung or crashed during the isolated load test. No effect was added.",
-                    "VST3 load blocked", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
             if (IsClarityAllowed(selectedName, selected.Item2) &&
                 MessageBox.Show(this, "Clarity can hang or crash some installations. This is an experimental feature. " +
                     "The plug-in may add significant latency. Continue?",
@@ -1123,9 +1162,8 @@ namespace Thetis
                 if (failure != null)
                 {
                     lblVst3ScanStatus.Text = "RX1 load blocked: " + failure;
-                    MessageBox.Show(vst3RackForm ?? (IWin32Window)this,
-                        lblVst3ScanStatus.Text, "VST3 RX load",
-                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    ShowVst3LoadError(vst3RackForm ?? (IWin32Window)this,
+                        "RX1", selectedName, selected.Item1, selected.Item2, "isolated preflight", failure);
                     return;
                 }
                 lblVst3ScanStatus.Text = "Loading " + selectedName + " into RX1 slot " + (slot + 1) + "...";
@@ -1139,8 +1177,8 @@ namespace Thetis
                         latency == -4 ? "This effect is not supported by the stereo pilot or failed to initialize." :
                         "Could not load this VST3 effect (code " + latency + ").";
                     lblVst3ScanStatus.Text = message;
-                    MessageBox.Show(vst3RackForm ?? (IWin32Window)this,
-                        message, "VST3 RX load", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    ShowVst3LoadError(vst3RackForm ?? (IWin32Window)this,
+                        "RX1", selectedName, selected.Item1, selected.Item2, "native load", message);
                     return;
                 }
                 vst3SlotLoaded[slot] = true;
@@ -1159,9 +1197,8 @@ namespace Thetis
             catch (Exception error)
             {
                 lblVst3ScanStatus.Text = "RX1 load failed: " + error.Message;
-                MessageBox.Show(vst3RackForm ?? (IWin32Window)this,
-                    lblVst3ScanStatus.Text, "VST3 RX load",
-                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                ShowVst3LoadError(vst3RackForm ?? (IWin32Window)this,
+                    "RX1", selectedName, selected.Item1, selected.Item2, "application load", error.ToString());
             }
             finally
             {
@@ -1190,15 +1227,6 @@ namespace Thetis
                 return;
             }
             string selectedName = choice.Text;
-            if (selectedName.IndexOf("Clarity", StringComparison.OrdinalIgnoreCase) >= 0 &&
-                !IsClarityAllowed(selectedName, selected.Item2))
-            {
-                lblVst3ScanStatus.Text = "This Clarity class is not available in this experimental build.";
-                MessageBox.Show(vst3TxRackForm ?? (IWin32Window)this,
-                    "This Clarity class is not available in this experimental build. No effect was added.",
-                    "VST3 load blocked", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
             if (IsClarityAllowed(selectedName, selected.Item2) &&
                 MessageBox.Show(this, "Clarity may hang or crash on some systems. Test TX only into a dummy load at low power. Continue?",
                     "Clarity TX test", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
@@ -1219,9 +1247,8 @@ namespace Thetis
                 if (failure != null)
                 {
                     lblVst3ScanStatus.Text = "TX load blocked: " + failure;
-                    MessageBox.Show(vst3TxRackForm ?? (IWin32Window)this,
-                        lblVst3ScanStatus.Text, "VST3 TX load",
-                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    ShowVst3LoadError(vst3TxRackForm ?? (IWin32Window)this,
+                        "TX", selectedName, selected.Item1, selected.Item2, "isolated preflight", failure);
                     return;
                 }
                 if (vst3EditorForm != null && vst3EditorTx && vst3EditorSlot == slot) vst3EditorForm.Close();
@@ -1233,9 +1260,8 @@ namespace Thetis
                         latency == -2 ? "VST3 bridge DLL is missing." :
                         latency == -4 ? "This effect failed to initialize for the TX microphone stream." :
                         "TX effect load failed (code " + latency + ").";
-                    MessageBox.Show(vst3TxRackForm ?? (IWin32Window)this,
-                        lblVst3ScanStatus.Text, "VST3 TX load",
-                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    ShowVst3LoadError(vst3TxRackForm ?? (IWin32Window)this,
+                        "TX", selectedName, selected.Item1, selected.Item2, "native load", lblVst3ScanStatus.Text);
                     return;
                 }
                 vst3TxSlotLoaded[slot] = true;
@@ -1253,9 +1279,8 @@ namespace Thetis
             catch (Exception error)
             {
                 lblVst3ScanStatus.Text = "TX load failed: " + error.Message;
-                MessageBox.Show(vst3TxRackForm ?? (IWin32Window)this,
-                    lblVst3ScanStatus.Text, "VST3 TX load",
-                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                ShowVst3LoadError(vst3TxRackForm ?? (IWin32Window)this,
+                    "TX", selectedName, selected.Item1, selected.Item2, "application load", error.ToString());
             }
         }
 
@@ -1427,9 +1452,6 @@ namespace Thetis
                 String.IsNullOrWhiteSpace(slot.ClassId) || slot.ClassId.Length != 32 ||
                 !slot.ClassId.All(Uri.IsHexDigit) || slot.State == null ||
                 slot.State.Length < 13 || slot.State.Length > 2 * 1024 * 1024 + 12) return false;
-            if (((slot.Name ?? String.Empty).IndexOf("Clarity", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                slot.Module.IndexOf("Clarity", StringComparison.OrdinalIgnoreCase) >= 0) &&
-                !IsClarityAllowed(slot.Name, slot.ClassId)) return false;
             return true;
         }
 
@@ -1696,7 +1718,7 @@ namespace Thetis
                     }
                     if (process.ExitCode == 0) return null;
                     string detail = diagnostic.Result.Trim();
-                    if (detail.Length > 180) detail = detail.Substring(0, 180);
+                    if (detail.Length > 2000) detail = detail.Substring(0, 2000);
                     return "effect failed isolated preflight (exit " + process.ExitCode + "): " + detail;
                 }
             }
