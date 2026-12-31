@@ -1,0 +1,30 @@
+Thetis PY2ECM 2.10.4.3 Beta 1 build procedure
+Added by PY2ECM on 2026-12-31.
+
+The source at the release tag is the source corresponding to Thetis.exe.
+The x64 VST3 host, WDSP, models, and other binary dependencies are carried
+forward without changes from the published v2.10.4.2 portable asset. Their
+source, package manifests, and notices are in this repository. The verified
+base asset is Thetis-PY2ECM-v2.10.4.2-x64-portable.zip, SHA-256:
+50ED8EED0AB37B498FC5394AB3052B6598BA157D74428171B75738F458CD4ACF.
+
+Requirements on Windows x64:
+- Visual Studio 2022 Build Tools with .NET Framework 4.8 targets and MSBuild.
+- Restore the NuGet packages listed by Project Files/Source/Console/packages.config.
+- WiX Toolset 3.14 with heat.exe, candle.exe, light.exe, WixUIExtension and
+  WixNetFxExtension.
+- A clean, committed source checkout and the verified base portable ZIP.
+
+From PowerShell, run packaging/Build-BetaRelease.ps1 with -BasePortableZip,
+-MsBuildExe, -WixBin and a NEW -OutputDirectory. The script checks the base
+ZIP hash, builds Thetis.exe, stages a portable payload with an empty user-data
+directory, builds the MSI using FinalInstaller.wxs and HarvestX64.xslt,
+and writes SHA256SUMS.txt. It refuses a dirty source checkout or private
+hardware/database files. The release tag must point to that source commit.
+
+Do not publish local build directories, personal settings, VST plug-ins,
+AI working notes, or experimental RSP/RTL/Lextel components. The MSI keeps
+the two user-facing shortcut names Thetis and Thetis-HL2, without PY2ECM.
+
+This file describes the build inputs and procedure; it is not a legal
+certification. Preserve all original license and copyright notices.

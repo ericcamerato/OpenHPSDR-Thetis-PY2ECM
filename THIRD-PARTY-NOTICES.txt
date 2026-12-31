@@ -1,0 +1,30 @@
+Third-party notices (PY2ECM update: 2026-12-31)
+
+This edition redistributes code and libraries from multiple authors. LICENSE
+covers the Thetis distribution where applicable; inspect each source file
+and bundled dependency notice for its specific terms.
+LICENSE-DUAL-LICENSING preserves the separate declaration concerning Richard
+Samphire/MW0LGE's own contributions; it does not relicense others' work.
+
+NuGet dependencies used by the executable are declared in
+Project Files/Source/Console/packages.config. The binary packages include
+licenses/NUGET-NOTICES.txt and available license texts.
+
+Redistributed native components include FFTW, RNNoise, libspecbleach,
+PortAudio, and FTDI components. Their notices are in the binary packages
+under licenses/native and licenses/nuget. The FTDI license has specific
+conditions for use with FTDI-based products; review its text.
+
+NR7 redistributes the DeepFilterNet3 runtime and model from the pinned
+DeepFilterNet package. See licenses/DeepFilterNet-LICENSE.txt and
+licenses/DeepFilterNet-LICENSE-MIT.txt in the binary packages. The ONNX
+Runtime notices are also distributed there.
+
+The VST3 host uses the Steinberg VST3 SDK. Its MIT notice is included as
+VST3-SDK-LICENSE.txt. Third-party VST plug-ins are not bundled.
+
+The neural CW model and ONNX Runtime are described in
+Project Files/Source/Console/THIRD-PARTY-NEURAL-CW.txt.
+
+This file is an index, not a substitute for the original license texts,
+copyright notices, or a complete legal review.

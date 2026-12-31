@@ -1,6 +1,7 @@
 ﻿//=================================================================
 // titlebar.cs
 //=================================================================
+// Modified by PY2ECM on 2026-12-31: mark the public Beta 1 title.
 // PowerSDR is a C# implementation of a Software Defined Radio.
 // Copyright (C) 2004-2012  FlexRadio Systems 
 // Copyright (C) 2010-2020  Doug Wigley
@@ -50,7 +51,7 @@ namespace Thetis
 {
     class TitleBar
     {
-        public const string BUILD_NAME = "PY2ECM WDSP 2.2.0";
+        public const string BUILD_NAME = "PY2ECM WDSP 2.2.0 Beta 1";
         public static string GetString(bool bWithFirmware = true)
         {
             string sRevision = "." + Common.GetRevision();

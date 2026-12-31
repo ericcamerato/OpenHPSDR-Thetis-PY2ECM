@@ -1,4 +1,6 @@
 // Experimental VST3 host for the public PY2ECM build.
+// Modified by PY2ECM on 2026-12-31: enable Clarity Vx/Pro Mono and Stereo
+// in the experimental 2.10.4.3 Beta 1, with preflight and crash guard kept.
 using System.Collections.Generic;
 using System.Linq;
 using Midi2Cat.IO;
@@ -69,14 +71,16 @@ namespace Thetis
         private bool vst3RackFileBusy;
         private static readonly string[] ClarityTestClassIds =
         {
+            "5653544F4E524D636C61726974792076", // Clarity Vx Mono
             "5653544F4E5253636C61726974792076", // Clarity Vx Stereo
+            "5653544E4E524D636C61726974792076", // Clarity Vx Pro Mono
             "5653544E4E5253636C61726974792076"  // Clarity Vx Pro Stereo
         };
 
         private static bool ClarityTestEnabled
         {
-            get { return Environment.GetCommandLineArgs().Any(arg =>
-                String.Equals(arg, "-clarity-test", StringComparison.OrdinalIgnoreCase)); }
+            // Clarity is experimental in 2.10.4.3 Beta 1; preflight remains mandatory.
+            get { return true; }
         }
 
         private static bool IsClarityAllowed(string name, string classId)
@@ -1093,8 +1097,8 @@ namespace Thetis
                 return;
             }
             if (IsClarityAllowed(selectedName, selected.Item2) &&
-                MessageBox.Show(this, "Clarity previously crashed the Thetis process. This is an isolated, experimental copy. " +
-                    "The stereo plug-in adds about 43-44 ms of latency at 48 kHz. Continue?",
+                MessageBox.Show(this, "Clarity can hang or crash some installations. This is an experimental feature. " +
+                    "The plug-in may add significant latency. Continue?",
                     "Clarity test", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
             if (vst3SlotLoaded[slot] && MessageBox.Show(vst3RackForm ?? (IWin32Window)this,
                 "Replace the current RX effect in this row? Its unsaved settings will be lost.",
@@ -1189,14 +1193,14 @@ namespace Thetis
             if (selectedName.IndexOf("Clarity", StringComparison.OrdinalIgnoreCase) >= 0 &&
                 !IsClarityAllowed(selectedName, selected.Item2))
             {
-                lblVst3ScanStatus.Text = "Clarity is unavailable in this experimental release because of stability issues.";
-                MessageBox.Show(vst3RackForm ?? (IWin32Window)this,
-                    "This Clarity plug-in is disabled in the public experimental build because it has hung or crashed during the isolated load test. No effect was added.",
+                lblVst3ScanStatus.Text = "This Clarity class is not available in this experimental build.";
+                MessageBox.Show(vst3TxRackForm ?? (IWin32Window)this,
+                    "This Clarity class is not available in this experimental build. No effect was added.",
                     "VST3 load blocked", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             if (IsClarityAllowed(selectedName, selected.Item2) &&
-                MessageBox.Show(this, "Clarity previously crashed Thetis. Test TX only into a dummy load at low power. Continue?",
+                MessageBox.Show(this, "Clarity may hang or crash on some systems. Test TX only into a dummy load at low power. Continue?",
                     "Clarity TX test", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
             if (vst3TxSlotLoaded[slot] && MessageBox.Show(vst3TxRackForm ?? (IWin32Window)this,
                 "Replace the current TX effect in this row? Its unsaved settings will be lost.",
